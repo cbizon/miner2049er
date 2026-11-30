@@ -174,6 +174,64 @@ TRAPI closure and the filtered ablation. A filtered rule is not fully
 expressible by the parent predicate in standard TRAPI; mark TRAPI
 expressibility `partial` or `none` and state the required post-filter.
 
+### Identifiers, Not Names
+
+Identifiers define what a node is. Names do not. Many unrelated nodes share a
+name, and one concept can carry several names. In this graph, for example, the
+only node named exactly "hypertension" is a mouse phenotype (`MP:0000231`),
+while the human disease is `MONDO:0001134` (essential hypertension). The only
+node named exactly "hypercholesterolemia" is a human phenotype term
+(`HP:0003124`), not the disease `MONDO:0005439`.
+
+- Work with node IDs (CURIEs) throughout. Prefer MONDO for diseases, CHEBI or
+  DrugCentral for drugs, and NCBIGene for genes, and check each node's
+  `equivalent_identifiers` and categories before relying on it.
+- When you start from a name, search `name` and `synonym`, then inspect the
+  candidate nodes and choose by ID and category. Never take every node with a
+  matching name, and never drop a concept because an exact-name lookup failed.
+- Information about one drug can be spread over several related nodes. For
+  omeprazole, `CHEBI:77260` carries the drug identifiers and curated targets;
+  the racemate `CHEBI:7772` carries only a copy of some of its trial records;
+  and `(R)-omeprazole` (`CHEBI:77262`, a subclass of `CHEBI:77260`) carries
+  side effects that the parent lacks. Check each node's categories,
+  description, and subclass relationships, and report what each one holds.
+  Do not merge nodes by name.
+- Match genes by NCBIGene ID, not by symbol.
+
+### Specific Entities, Not Families
+
+Translator reasons about a specific drug and a specific disease, not drug
+classes or broad disease groupings. Reason about lisinopril and essential
+hypertension, not "ACE inhibitors" and "hypertension".
+
+- Audits, examples, and rule hypotheses should name specific drug and disease
+  IDs. Do not pool the members of a drug class into one count: lisinopril has
+  edges to only eight genes, so the swamping of other drugs says nothing about
+  it.
+- Do not move up to a broad parent disease to find a link. `MONDO:0005044`
+  (hypertensive disorder) has 83 descendants, including pulmonary and
+  intracranial hypertension, and is linked to about 2,700 genes. Essential
+  hypertension is linked to 26.
+- Use the disease hierarchy deliberately and record it. Including a concept's
+  narrower terms is a choice to state and ablate, not a default.
+- Judge whether evidence is swamped by examining each drug separately, for
+  example by ranking a drug's gene edges by their number of independent
+  curated sources.
+
+### Careful Investigation, Complete Mechanisms
+
+Simple tests such as "is the drug's target directly linked to the disease?"
+are worth asking. Investigate them carefully: find where they hold and where
+they fail, and why. Don't replace them with guesses. Then go further:
+prefer complete, explanatory chains such as drug → target → biological
+process or pathway → disease gene or phenotype → disease. Record each step's
+predicate, source, direction, and size. For example, atorvastatin decreases
+HMGCR activity (10 independent sources). HMGCR takes part in cholesterol
+biosynthesis (GO:0006695, 91 genes), a subclass of cholesterol metabolic
+process (GO:0008203), which also includes the familial hypercholesterolemia
+genes APOB and LDLRAP1. There is no direct HMGCR to familial
+hypercholesterolemia edge, but the chain explains the mechanism.
+
 ### Aggregate Feedback Scorer
 
 Do not write `rules.jsonl` or `predictions.jsonl` directly and do not create
