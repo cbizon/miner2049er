@@ -38,7 +38,7 @@ def _config() -> BenchmarkConfig:
             },
             "scoring": {
                 "minimum_predictions": 2,
-                "maximum_feedback_submissions_per_run": 3,
+                "maximum_feedback_submissions_per_round": 3,
                 "metric_decimal_places": 6,
             },
         }
@@ -179,7 +179,7 @@ def _cells_config(groups_path: Path) -> BenchmarkConfig:
                 "subject_groups": str(groups_path),
                 "subject_groups_sha256": hashlib.sha256(groups_path.read_bytes()).hexdigest(),
             },
-            "scoring": {"minimum_predictions": 2, "maximum_feedback_submissions_per_run": 3,
+            "scoring": {"minimum_predictions": 2, "maximum_feedback_submissions_per_round": 3,
                         "metric_decimal_places": 6},
         }
     )

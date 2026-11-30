@@ -31,7 +31,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: dashboard
-          image: ghcr.io/cbizon/miner2049er:1.0.2.2-c08b1ff@sha256:157793f92299ace841e8d99e55a1afa6b5e9ec861984bfd976827e15ae228a9a
+          image: ghcr.io/cbizon/miner2049er:1.0.2.2-82cfed8@sha256:8b5172759258d2e0ff2628b5afea07890f0bb2421cb443e1a16842c66fdee4f5
           command: [uvicorn, "miner2049er.dashboard_server:APP", --host, 0.0.0.0, --port, "6431"]
           env: [{name: HOME, value: /tmp}]
           ports: [{name: http, containerPort: 6431}]
@@ -46,6 +46,8 @@ spec:
             - {name: work, mountPath: /app/data/rule-set-evaluations, subPath: rule-set-evaluations, readOnly: true}
             - {name: work, mountPath: /app/results/rule-sets, subPath: rule-sets, readOnly: true}
             - {name: work, mountPath: /app/reviews, subPath: reviews, readOnly: true}
+            # Public training labels, for the debrief's overfitting monitor (visible hits per graded rule).
+            - {name: work, mountPath: /app/data/benchmark, subPath: benchmark, readOnly: true}
             # Agent controller state, read by miner-debrief to tell whether a night ended cleanly.
             - {name: work, mountPath: /app/agents, subPath: agents, readOnly: true}
           resources:

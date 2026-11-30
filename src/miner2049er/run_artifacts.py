@@ -20,8 +20,9 @@ from miner2049er.settings import evaluations_dir as configured_evaluations_dir
 DEFAULT_RUNS_DIR = ROOT / "runs"
 DEFAULT_EVALUATIONS_DIR = configured_evaluations_dir()
 DEFAULT_INITIAL_INSTRUCTION = (
-    "Begin the rule-mining experiment. Establish baselines, explore distinct "
-    "mechanism families, and follow the complete base assignment."
+    "Begin the rule-mining experiment. Explore distinct biological mechanisms "
+    "from drug to disease, within the assignment's mechanism-only constraints, "
+    "and follow the complete base assignment."
 )
 DEFAULT_CONTINUATION_INSTRUCTION = (
     "Continue the experiment from the existing research log and evaluations. "
@@ -298,9 +299,7 @@ def _write_authorization(
         "status": manifest["status"],
         "current_round_id": manifest["current_round_id"],
         "round_ids": round_ids,
-        "feedback_submission_limit": (
-            config.scoring.maximum_feedback_submissions_per_run
-        ),
+        "feedback_limits": config.scoring.feedback_limits,
         "updated_at": _now(),
     }
     _atomic_write_json(

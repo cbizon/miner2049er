@@ -1,0 +1,51 @@
+# Final scoring of a closed run's surviving rules (miner-score-final).
+# Holds the final token but no sealed volume: it reaches the labels only
+# through the scorer's /score/final, which returns aggregates. Final scoring
+# is one-shot per prediction set, so run this once per closed run.
+# Render with: sed -e "s/@RUN@/<run-id>/g" -e "s/@ROUND@/<last round-id>/g"
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: miner-final-score-@RUN@
+  labels: {app.kubernetes.io/part-of: miner2049er, app.kubernetes.io/component: final-score}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: miner2049er, app.kubernetes.io/component: final-score}
+    spec:
+      restartPolicy: Never
+      imagePullSecrets: [{name: registry-credentials}]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 7474
+        runAsGroup: 7474
+        fsGroup: 7474
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: final-score
+          image: @IMAGE@
+          command:
+            - miner-score-final
+            - --run-dir=/work/runs/@RUN@
+            - --round-id=@ROUND@
+            - --evaluations=/work/evaluations/@RUN@.jsonl
+            - --output=/work/results/final-scores/@RUN@.json
+            - --scorer-url=http://miner-scorer:6430
+          env:
+            - {name: HOME, value: /tmp}
+            - name: SCORER_FINAL_TOKEN
+              valueFrom: {secretKeyRef: {name: miner-scorer-final, key: SCORER_FINAL_TOKEN}}
+          volumeMounts:
+            - {name: work, mountPath: /work/runs, subPath: runs, readOnly: true}
+            - {name: work, mountPath: /work/evaluations, subPath: evaluations, readOnly: true}
+            - {name: work, mountPath: /work/results, subPath: results}
+          resources:
+            requests: {cpu: 500m, memory: 4Gi, ephemeral-storage: 50Mi}
+            limits: {cpu: "2", memory: 8Gi, ephemeral-storage: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - {name: work, persistentVolumeClaim: {claimName: miner-work}}

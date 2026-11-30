@@ -142,6 +142,18 @@ The agent runs `miner-run-agent run --isolation container`: the controller
 refuses to start if a sealed path or an operator-only variable is visible, and
 ends at `awaiting_operator_seal` instead of sealing.
 
+## Final scoring
+
+After `close-run`, and before any scorer configuration change:
+
+```bash
+sed -e "s/@RUN@/RUN/g" -e "s/@ROUND@/round-00NN/g" -e "s|@IMAGE@|<pinned image>|" \
+    final-score-job.yaml | kubectl apply -f -
+```
+
+It writes `/work/results/final-scores/RUN.json`. The scorer also appends each
+final evaluation to `/work/evaluations/RUN.jsonl`.
+
 ## Daily loop
 
 Three roles, each separate:
@@ -161,18 +173,21 @@ The cycle:
 - **11 pm** (`nightly.yaml`, settings in `nightly-settings.yaml`, applied
   once): the CronJob seals the previous round (`next-round`) and starts
   tonight's with a 7-hour deadline. Tonight's instruction is the one set
-  during the day, or `fallback.md` if none is dated today (follow the agent's
-  own top proposal and its defaults), plus any open challenges from the
+  during the day, or, if none is dated today, the last instruction repeated
+  under the `fallback.md` header (it stands until replaced; the agent's own
+  defaults apply only to questions it leaves open), plus any open challenges from the
   checker, which the agent must answer.
 - **Overnight**: the agent works, then writes a final summary with
   plain-language experiments, up to five questions for the scientist, and
   ranked proposals.
 - **6:15 am** (`checker.yaml`): `miner-checker run` reviews the round's rules
   and any rule still under challenge, with the brief in `prompts/checker.md`:
-  does the description match the query, is there leakage, is performance
-  concentrated on a few well-studied drugs or diseases, is the baseline fair,
-  is it stable to small threshold changes, do the reported numbers match the
-  grades. It reads the run read-only, queries Neo4j, and has no scorer and no
+  does the description match the query, is there leakage (any drug-disease
+  edge, or precision that comes from pairs already carrying a same-pair
+  treats, studied or trial edge), is performance concentrated on a few
+  well-studied drugs or diseases, does each component earn its place by
+  ablation, is it stable to small threshold changes, do the reported numbers
+  match the grades. It reads the run read-only, queries Neo4j, and has no scorer and no
   sealed volume. It records one review in `/work/reviews/<run>/<round>.json`
   with a verdict per rule (holds, doubtful, broken) and, for doubtful or
   broken, what would resolve it.
@@ -181,7 +196,10 @@ The cycle:
   the checker's verdicts, recommends answers to the agent's questions, and
   drafts tonight's instruction. It sets the instruction
   (`scripts/sterling_set_instruction.sh`) only when the scientist approves.
-- `scripts/sterling_debrief.sh` prints the digest the debrief starts from.
+- `scripts/sterling_debrief.sh` prints the digest the debrief starts from:
+  grading used this round against the per-round allowance, and the
+  overfitting monitor (graded hidden hits against the number visible hits
+  predict).
 - Dashboard: `kubectl -n bizon port-forward svc/miner-dashboard 6431:6431`,
   then http://localhost:6431/benchmark.
 

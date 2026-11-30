@@ -130,7 +130,8 @@ def test_debrief_shows_checker_verdicts(tmp_path: Path):
         evaluations_dir=tmp_path / "evaluations",
         rule_set_evaluations_dir=tmp_path / "rule-set-evaluations",
         agents_dir=tmp_path / "agents",
-        budget=200,
+        limits={"per_round": 15, "per_run": None, "minimum_new_pair_difference": 20},
+        training_labels=set(),
         reviews_dir=tmp_path / "reviews",
         now=deadline + timedelta(minutes=5),
     )

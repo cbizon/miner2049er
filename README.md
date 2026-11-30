@@ -53,12 +53,33 @@ execution boundary:
 Do not mount the original graph, sealed directory, Docker socket, or final token
 inside the rule-agent environment.
 
-Repeated aggregate feedback can still be overfit. The scorer therefore requires
-at least five feedback-eligible predictions after visible training labels are
-removed, scores each rule or recorded rule-set ID once, rejects duplicate
-prediction sets and unions, and allows at most 200 feedback submissions across
-all individual rules and rule sets in a run. Run and round IDs are accepted only
-when an operator-owned authorization record exists in the sealed directory.
+Repeated aggregate feedback can still be overfit. The scorer therefore:
+
+- requires at least five feedback-eligible predictions after visible training
+  labels are removed;
+- scores each rule or recorded rule-set ID once and rejects duplicate
+  prediction sets and unions;
+- allows `maximum_feedback_submissions_per_round` feedback submissions (rules
+  and rule sets together) per round, 15 by default. Unused allowance does not
+  carry over. A fixed run total stranded a run once it ran out: the run could
+  test nothing more, and a new run lost its context. A run total
+  (`maximum_feedback_submissions_per_run`) is still available but off (null)
+  by default;
+- refuses a prediction set whose non-training pairs differ from an already
+  graded set's by fewer than `minimum_new_pair_difference` pairs (20 by
+  default; null turns it off). This limits how finely subtraction between
+  nested graded rules can isolate hidden pairs. The scorer keeps each graded
+  set's non-training pairs, compressed, in its state database to check this.
+
+The morning digest (`miner-debrief`) watches for overfitting: per round and
+cumulatively, it compares graded hidden hits with the number predicted from the
+graded rules' visible training hits, at the hidden-per-visible ratio of earlier
+rounds. It flags graded results that run consistently above prediction, the
+signal to tighten the allowance.
+
+Run and round IDs are accepted only when an operator-owned authorization record
+exists in the sealed directory. The record carries the run's feedback limits,
+and the scorer refuses a run whose limits don't match its configuration.
 
 ## Benchmark Setup
 
@@ -269,6 +290,15 @@ POST http://127.0.0.1:6430/score/final
 X-Final-Token: <operator-only token>
 ```
 
+`miner-score-final` final-scores every rule in the last round's
+`surviving_rule_ids` through that endpoint and writes the aggregates, each
+rule's feedback result, and the removed band of every strictly nested graded
+pair on both partitions to `results/final-scores/<run-id>.json`. On Sterling it
+runs as `deploy/sterling/final-score-job.yaml`, with the token from the
+`miner-scorer-final` Secret and no sealed volume. Final scoring is one-shot per
+prediction set, so run it once per closed run, before a scorer configuration
+change makes the closed run's authorization stop matching.
+
 ## Rule Portfolio Selection
 
 After a round is complete, construct coverage-aware rule portfolios across all
@@ -309,8 +339,8 @@ uv run miner-submit-rule-set \
 
 The scorer reconstructs the prediction union from the append-only run itself
 and verifies the exact recorded member order. Rule-set feedback scoring is
-available only at a completed round boundary and consumes the same bounded
-feedback budget as individual-rule scoring. Final rule-set scoring remains
+available only at a completed round boundary and counts toward that round's
+feedback allowance, like individual-rule scoring. Final rule-set scoring remains
 operator-gated and is available only after the run is closed.
 
 The schema-driven dashboard for the current run is available at

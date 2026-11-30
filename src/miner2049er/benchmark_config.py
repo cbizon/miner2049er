@@ -51,15 +51,45 @@ class SplitConfig:
 
 @dataclass(frozen=True)
 class ScoringConfig:
+    """Scoring settings.
+
+    Feedback grading is an allowance per round that does not carry over, so a
+    run can always test something tonight. A run total is optional (None means
+    no total). `minimum_new_pair_difference`, when set, refuses a prediction
+    set whose non-training pairs differ from an already graded set's by fewer
+    pairs, which limits how finely subtraction between nested rules can
+    isolate hidden pairs.
+    """
+
     minimum_predictions: int
-    maximum_feedback_submissions_per_run: int
+    maximum_feedback_submissions_per_round: int
     metric_decimal_places: int
+    maximum_feedback_submissions_per_run: int | None = None
+    minimum_new_pair_difference: int | None = None
+
+    @property
+    def feedback_limits(self) -> dict[str, int | None]:
+        return {
+            "per_round": self.maximum_feedback_submissions_per_round,
+            "per_run": self.maximum_feedback_submissions_per_run,
+            "minimum_new_pair_difference": self.minimum_new_pair_difference,
+        }
 
     def validate(self) -> None:
         if self.minimum_predictions < 1:
             raise ValueError("minimum_predictions must be positive")
-        if self.maximum_feedback_submissions_per_run < 1:
+        if self.maximum_feedback_submissions_per_round < 1:
+            raise ValueError("maximum_feedback_submissions_per_round must be positive")
+        if (
+            self.maximum_feedback_submissions_per_run is not None
+            and self.maximum_feedback_submissions_per_run < 1
+        ):
             raise ValueError("maximum_feedback_submissions_per_run must be positive")
+        if (
+            self.minimum_new_pair_difference is not None
+            and self.minimum_new_pair_difference < 1
+        ):
+            raise ValueError("minimum_new_pair_difference must be positive")
         if not 0 <= self.metric_decimal_places <= 12:
             raise ValueError("metric_decimal_places must be between 0 and 12")
 

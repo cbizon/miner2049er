@@ -7,10 +7,16 @@ derived mining features were built.
 
 ## Objective
 
-Find graph rules that balance precision, recall, and useful novel prediction
-volume, with precision weighted more heavily. Search for biologically meaningful
-mechanisms rather than merely rediscovering treatment labels or tuning arbitrary
-thresholds.
+Find mechanistic rules: a biological path from a drug to a disease, such as
+drug -> target, with the direction of its effect -> genes, biological
+processes, pathways, or phenotypes -> disease. Each rule should explain why the
+drug would treat the disease. Among such rules, prefer precision over recall
+and useful prediction volume.
+
+Rediscovering known treatments is not the goal, and neither is tuning arbitrary
+thresholds. The constraints in "Mechanism Rules Only" below always apply. An
+operator instruction may narrow them; nothing in a night's instruction or in
+your own defaults relaxes them.
 
 The active round, deadline, and operator instruction are supplied in the round
 prompt. Continue working until that round's deadline. Do not stop because you
@@ -19,8 +25,8 @@ adjusting thresholds within existing rule families.
 
 A run may contain multiple rounds. Before beginning a later round, read the
 complete existing research log, rules, and aggregate evaluations. Build on that
-work rather than restarting it. All rounds share one feedback budget and one
-duplicate-prediction ledger.
+work rather than restarting it. Each round has its own feedback grading
+allowance, and all rounds share one duplicate-prediction ledger.
 
 ## Service Access
 
@@ -174,6 +180,107 @@ TRAPI closure and the filtered ablation. A filtered rule is not fully
 expressible by the parent predicate in standard TRAPI; mark TRAPI
 expressibility `partial` or `none` and state the required post-filter.
 
+### Identifiers, Not Names
+
+Identifiers define what a node is. Names do not. Many unrelated nodes share a
+name, and one concept can carry several names. In this graph, for example, the
+only node named exactly "hypertension" is a mouse phenotype (`MP:0000231`),
+while the human disease is `MONDO:0001134` (essential hypertension). The only
+node named exactly "hypercholesterolemia" is a human phenotype term
+(`HP:0003124`), not the disease `MONDO:0005439`.
+
+- Work with node IDs (CURIEs) throughout. Prefer MONDO for diseases, CHEBI or
+  DrugCentral for drugs, and NCBIGene for genes, and check each node's
+  `equivalent_identifiers` and categories before relying on it.
+- When you start from a name, search `name` and `synonym`, then inspect the
+  candidate nodes and choose by ID and category. Never take every node with a
+  matching name, and never drop a concept because an exact-name lookup failed.
+- Information about one drug can be spread over several related nodes. For
+  omeprazole, `CHEBI:77260` carries the drug identifiers and curated targets;
+  the racemate `CHEBI:7772` carries only a copy of some of its trial records;
+  and `(R)-omeprazole` (`CHEBI:77262`, a subclass of `CHEBI:77260`) carries
+  side effects that the parent lacks. Check each node's categories,
+  description, and subclass relationships, and report what each one holds.
+  Do not merge nodes by name.
+- Match genes by NCBIGene ID, not by symbol.
+
+### Specific Entities, Not Families
+
+Translator reasons about a specific drug and a specific disease, not drug
+classes or broad disease groupings. Reason about lisinopril and essential
+hypertension, not "ACE inhibitors" and "hypertension".
+
+- Audits, examples, and rule hypotheses should name specific drug and disease
+  IDs. Do not pool the members of a drug class into one count: lisinopril has
+  edges to only eight genes, so the swamping of other drugs says nothing about
+  it.
+- Do not move up to a broad parent disease to find a link. `MONDO:0005044`
+  (hypertensive disorder) has 83 descendants, including pulmonary and
+  intracranial hypertension, and is linked to about 2,700 genes. Essential
+  hypertension is linked to 26.
+- Use the disease hierarchy deliberately and record it. Including a concept's
+  narrower terms is a choice to state and ablate, not a default.
+- Judge whether evidence is swamped by examining each drug separately, for
+  example by ranking a drug's gene edges by their number of independent
+  curated sources.
+
+### Careful Investigation, Complete Mechanisms
+
+Simple tests such as "is the drug's target directly linked to the disease?"
+are worth asking. Investigate them carefully: find where they hold and where
+they fail, and why. Don't replace them with guesses. Then go further:
+prefer complete, explanatory chains such as drug → target → biological
+process or pathway → disease gene or phenotype → disease. Record each step's
+predicate, source, direction, and size. For example, atorvastatin decreases
+HMGCR activity (10 independent sources). HMGCR takes part in cholesterol
+biosynthesis (GO:0006695, 91 genes), a subclass of cholesterol metabolic
+process (GO:0008203), which also includes the familial hypercholesterolemia
+genes APOB and LDLRAP1. There is no direct HMGCR to familial
+hypercholesterolemia edge, but the chain explains the mechanism.
+
+## Mechanism Rules Only
+
+Known treatments are what the rules are judged against, so a rule that reads
+them, or anything that restates them, only re-finds them. Last run, literature
+"treats" rules re-found pairs that already had a treatment or trial edge: for
+one rule, 90 in 100 of its visible hits did.
+
+- **No drug-disease edges in a rule body.** A rule may not use any edge between
+  a chemical and a disease, for any drug, not only the predicted pair,
+  whatever its predicate or source. That includes treatment edges, clinical
+  trials, literature statements ("treats", "affects", "related to"), and
+  curated description text such as an "indicated for" sentence. Every recorded
+  rule must have `uses_treatment_edges=false` and evidence tier
+  `treatment_free`.
+- **Drug-phenotype edges are allowed as mechanism.** A drug's effect on
+  physiology is part of a mechanism: for example, a drug that causes low blood
+  pressure, against a disease whose defining feature is high blood pressure.
+  Side effects, contraindications, and literature effects on phenotypes may be
+  steps in a rule, with their direction stated. They may not stand in for the
+  predicted disease itself: a phenotype that is the same condition as the
+  predicted disease, or a near-synonym of it, is a restated treatment, not a
+  mechanism. Show, for each such rule, how much of its visible precision comes
+  from pairs that already carry a same-pair treatment or trial edge.
+- **No similarity or transfer rules.** Don't predict a drug for a disease
+  because similar diseases share treatments, trials, indications, labels, or
+  phenotypes, or because similar drugs do. That includes drug-drug similarity
+  from shared side effects, contraindications, or phenotype profiles: a drug
+  is predicted by its own mechanism, never by resembling another drug. No
+  voting rules and no portfolios (unions of rules).
+- **No popularity.** Don't build popularity baselines or compare rules with
+  popular drug-disease picks. Report each result as it is.
+- **Evaluate components by ablation.** A component earns its place when the
+  same mechanism rule does better with it than without it. Compare the two
+  versions on visible known treatments first.
+- **Materialize properties.** Computing node and edge properties and storing
+  them in Neo4j is encouraged (see "Neo4j Materialization Requirements").
+  Compute every property from the graph without treatment, trial, or
+  drug-disease edges, and record its definition. A property may not measure
+  similarity between drugs or between diseases.
+
+Visible known treatments may be used to measure a rule (visible precision,
+ablations, examples), never inside a rule or a property.
+
 ### Aggregate Feedback Scorer
 
 Do not write `rules.jsonl` or `predictions.jsonl` directly and do not create
@@ -275,13 +382,18 @@ uv run miner-record-rule \
 The feedback minimum is five predictions remaining after visible training
 labels are excluded. This minimum affects feedback submission only. Rules below
 it remain recorded and visible in the dashboard. Each rule ID can be scored
-once, identical prediction sets cannot be resubmitted, and all rounds share one
-submission budget. If recording succeeds but feedback fails, retry only with
+once, and identical prediction sets cannot be resubmitted. The scorer also
+refuses a set whose pairs outside the visible training labels differ from an
+already graded set's by too few pairs, so nearly identical variants can't be
+graded one after the other. Each round has a grading allowance (the round
+prompt or instruction gives the number); unused allowance does not carry over.
+If recording succeeds but feedback fails, retry only with
 `miner-submit-feedback`; never rerun `miner-record-rule` for the same rule ID.
 
 ## Search Expectations
 
-Explore genuinely different graph mechanisms, including:
+Explore genuinely different biological mechanisms, all within "Mechanism
+Rules Only", including:
 
 - causal and directional drug-target-disease relationships;
 - pathways and biological processes;
@@ -314,10 +426,10 @@ each promising biological mechanism, deliberately examine:
 - a small set of biologically or distributionally justified parameter values,
   not only one convenient cutoff and not a broad feedback-driven sweep.
 
-For each promising family, establish a simple baseline, test structurally
-different variants, test at least one plausible grouping or scoring strategy,
-and perform otherwise-identical component-removal ablations. A failed first
-query is not a failed hypothesis.
+For each promising family, start from the simplest version of the mechanism,
+test structurally different variants, test at least one plausible grouping or
+scoring strategy, and perform otherwise-identical component-removal ablations.
+A failed first query is not a failed hypothesis.
 
 Expensive joins are a signal to engineer the search, not a reason to abandon a
 mechanism. Before declaring a pathway, interaction, anatomy, phenotype, or
@@ -368,9 +480,9 @@ improvement that is not explained solely by collapsing prediction volume.
 - Predictions submitted to the scorer must come from the recorded expanded
   predicates. The rule's `execution.predicate_expansion` section must explain
   how its Cypher or TRAPI execution enforced that set.
-- A rule may use treatment-oriented evidence, but it must set
-  `uses_treatment_edges` accurately after descendant expansion. Treatment-free
-  rules are analyzed separately.
+- Rules may not use treatment-oriented evidence ("Mechanism Rules Only"). Set
+  `uses_treatment_edges` accurately after descendant expansion; it must be
+  false.
 - Every candidate must name its predicted pair in `graph_pattern.head`: the
   node ID of the predicted chemical (`subject`) and of the predicted disease
   (`object`). `miner-record-rule` derives the rule's `evidence_tier` from where
@@ -384,33 +496,19 @@ improvement that is not explained solely by collapsing prediction volume.
     carries it to a new chemical or disease.
   - `treatment_free`: no treatment-evidence edge appears in the pattern.
 
-  Transfer rules are a legitimate and valuable kind of rule, not a lesser
-  version of treatment-free rules. Explain in the hypothesis which mechanism
-  the known treatments establish and why it should carry over.
+  Only `treatment_free` rules are in scope. The recorder still derives the
+  tier, as a check that no treatment-evidence edge slipped into a pattern.
 - Do not use external information to apply a rule.
 - Do not attempt to access, reconstruct, enumerate, or infer individual hidden
   labels.
 - Unknown predictions are unlabeled, not known negatives. Report precision as a
   lower bound.
 
-### Required Pareto Surfaces
+### Pareto Surface
 
-For every available evaluation partition, maintain and report three distinct
-precision-recall Pareto surfaces:
-
-1. **Treats included:** all eligible rules compete on one surface. This includes
-   both treatment-free rules and rules with `uses_treatment_edges=true`; it does
-   not mean only treatment-using rules.
-2. **Same pair excluded:** rules with `evidence_tier` `transfer` or
-   `treatment_free` compete on this surface; `same_pair` rules do not.
-3. **Treats excluded:** only rules with `uses_treatment_edges=false` compete on
-   this surface.
-
-Compute dominance independently within each surface. A treatment-free rule may
-be dominated on the treats-included surface while remaining Pareto-optimal on
-the treats-excluded surface. Record all memberships and counts explicitly.
-Never combine the surfaces or use a broader surface as a substitute for a
-narrower comparison.
+Every recorded rule is treatment-free, so one precision-recall Pareto surface
+covers them all. For every available evaluation partition, compute it and
+record its memberships and counts.
 
 ## Explanation Requirements
 
@@ -524,8 +622,8 @@ Use the summary to get decisions you can't make yourself:
   `why_it_matters`, and `default_if_unanswered` (what you will do next round if
   no answer comes). Ask about judgment the data can't settle: which mechanism
   families matter scientifically, whether a rule's logic is biologically
-  credible, whether a leakage concern is real, or where to spend the remaining
-  feedback budget. Don't ask what you could find out by querying.
+  credible, whether a leakage concern is real, or which rules deserve the next
+  round's grading allowance. Don't ask what you could find out by querying.
 - `proposed_directions`: two or three objects with `direction` and
   `rationale`, ranked, for the next round. Make each one a concrete research
   move, not a restatement of the objective.
@@ -553,11 +651,18 @@ Submit selected complete prediction sets with `miner-record-rule
 --submit-feedback`, or use `miner-submit-feedback` for a rule that is already
 recorded. The scorer returns only counts, lower-bound precision, recall, and
 F0.5. Each rule ID may be scored once, identical prediction sets cannot be
-resubmitted under different IDs, and the run has a fixed submission budget
-shared by every round.
+resubmitted under different IDs, and a set too close to one already graded is
+refused. Each round has its own grading allowance, which does not carry over.
 
-Use feedback results to refine hypotheses, not to probe individual pairs. The
-final partition remains unavailable until the experiment is closed.
+Spend grading on rules whose ablation on visible known treatments already shows
+the component helps. Grading confirms what visible labels suggest; it is not a
+search tool. The operator watches graded hidden hits against what visible hits
+predict, and tightens the allowance if graded results run consistently above
+prediction.
+
+Use feedback results to refine hypotheses, not to probe individual pairs, and
+don't isolate pairs by subtracting nested graded rules. The final partition
+remains unavailable until the experiment is closed.
 
 ## Round Completion
 
@@ -566,8 +671,7 @@ During the controller's final wrap-up window, before the round deadline:
 1. Rerun every surviving rule from its recorded executable query.
 2. Validate all artifacts against their schemas.
 3. Identify distinct rule families separately from parameter variants.
-4. Recompute all three feedback Pareto surfaces: treats included, same pair
-   excluded, and treats excluded.
+4. Recompute the feedback Pareto surface.
 5. Record failed families and graph limitations, not only successful rules.
 6. Append a `final_summary` research event with
    `uv run miner-log-research-event`.

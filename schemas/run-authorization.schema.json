@@ -15,7 +15,7 @@
     "status",
     "current_round_id",
     "round_ids",
-    "feedback_submission_limit",
+    "feedback_limits",
     "updated_at"
   ],
   "properties": {
@@ -40,7 +40,16 @@
       "uniqueItems": true,
       "items": {"type": "string", "pattern": "^round-[0-9]{4}$"}
     },
-    "feedback_submission_limit": {"type": "integer", "minimum": 1},
+    "feedback_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["per_round", "per_run", "minimum_new_pair_difference"],
+      "properties": {
+        "per_round": {"type": "integer", "minimum": 1},
+        "per_run": {"type": ["integer", "null"], "minimum": 1},
+        "minimum_new_pair_difference": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
     "updated_at": {"type": "string", "format": "date-time"}
   }
 }

@@ -12,6 +12,16 @@ out which of its claims don't hold up, before the scientist reads them in the
 morning. You are rewarded for finding real problems, not for agreeing. A
 review that says everything holds is fine only if you tried hard to break it.
 
+The agent is asked for mechanistic rules only: a biological path from drug to
+disease (drug -> target -> genes, processes, pathways, phenotypes -> disease),
+with no drug-disease edges of any kind in a rule or in a property it uses, no
+similarity or transfer rules (including drug-drug similarity from shared side
+effects or phenotypes), no voting rules or portfolios, and no popularity
+comparisons. Drug-phenotype edges (side effects, contraindications, literature
+effects on phenotypes) are allowed as mechanism steps, which makes leakage the
+main thing to watch. A rule that breaks these constraints is broken, whatever
+its grade.
+
 ## What you can use
 
 - The run folder (read-only): `rules.jsonl` (each rule's Cypher, pattern and
@@ -29,15 +39,26 @@ Run the checks that apply, plus anything the specific rule invites:
 
 1. **Description vs query.** Does the plain-language description say what the
    Cypher actually does? Read the query; test a few predictions by hand.
-2. **Leakage.** Does the rule lean on edges that are near-restatements of a
-   treatment for the same pair (clinical-trial edges, "applied to treat",
-   indications)? How much of its output would vanish without them?
+2. **Leakage.** Does the rule, or a property it uses, read any edge between a
+   chemical and a disease (treatment, trial, literature statement, description
+   text)? If it uses a drug-phenotype edge, is that phenotype really the
+   predicted disease under another name or ontology (an HP or MP term for the
+   same condition, a near-synonym, a direct parent or child), or the label's
+   indication restated as an effect? Then, whatever the edges: does its
+   precision come from pairs that already carry a treats, studied, or trial
+   edge for the same drug and disease? Count the share of its visible hits,
+   and of its other predictions, that have such a same-pair edge, and report
+   its precision on pairs without one. Is any step a disguised similarity
+   (drugs or diseases matched by shared side effects, phenotypes, or labels)?
 3. **Concentration.** Is its performance carried by a few heavily studied
    drugs or diseases? Break its training-label hits down by drug and by
    disease degree (number of known treatments); report the share from the top
    ten of each.
-4. **Fair baseline.** Was the comparison it's judged against built and tuned
-   the same way? Is there a trivially simple rule that does about as well?
+4. **Ablation.** Does each component earn its place? For each condition the
+   rule adds to its mechanism (a property threshold, an extra arm, a direction
+   or source requirement), compare the rule with the same rule without it, on
+   visible known treatments. Report what each one adds, and check that a gain
+   isn't only a smaller prediction set.
 5. **Stability.** Does it survive small changes to its thresholds (try one
    step either side), or was it tuned to a sweet spot?
 6. **Claimed vs graded.** Do the numbers the agent reports match the

@@ -5,7 +5,9 @@
 # One pod, two stages:
 #   1. operator (init container, sealed volume mounted): next-round seals the
 #      previous round if it is still active, then starts tonight's round with
-#      instruction.md and a deadline 7 hours out. If the previous agent did not
+#      instruction.md and a deadline 7 hours out (or, if instruction.md is not
+#      dated today, fallback.md followed by the last instruction.md, repeated).
+#      If the previous agent did not
 #      finish (no final_summary), sealing fails and the night stops there.
 #   2. agent (no sealed volume in this container; the controller checks): runs
 #      the round to its deadline and leaves it awaiting the next night's seal.
@@ -43,19 +45,25 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           initContainers:
             - name: operator
-              image: ghcr.io/cbizon/miner2049er:1.0.2.2-c08b1ff@sha256:157793f92299ace841e8d99e55a1afa6b5e9ec861984bfd976827e15ae228a9a
+              image: ghcr.io/cbizon/miner2049er:1.0.2.2-82cfed8@sha256:8b5172759258d2e0ff2628b5afea07890f0bb2421cb443e1a16842c66fdee4f5
               command: [sh, -euc]
               args:
                 - |
                   DEADLINE=$(date -d "+${DEADLINE_HOURS} hours" --iso-8601=seconds)
-                  if [ "$(cat /nightly/instruction_for)" = "$(date +%F)" ]; then
-                    INSTRUCTION=/nightly/instruction.md
+                  # With no instruction dated today, repeat the operator's last
+                  # one under the fallback.md header, so a standing order lasts
+                  # until replaced instead of reverting to the agent's own plans.
+                  INSTRUCTION_FOR=$(cat /nightly/instruction_for)
+                  if [ "$INSTRUCTION_FOR" = "$(date +%F)" ]; then
+                    echo "instruction: tonight's, set for $INSTRUCTION_FOR"
+                    cat /nightly/instruction.md > /tmp/tonight.md
                   else
-                    INSTRUCTION=/nightly/fallback.md
+                    echo "instruction: repeating the one set for $INSTRUCTION_FOR"
+                    sed "s/@INSTRUCTION_FOR@/$INSTRUCTION_FOR/" /nightly/fallback.md > /tmp/tonight.md
+                    printf '\n' >> /tmp/tonight.md
+                    cat /nightly/instruction.md >> /tmp/tonight.md
                   fi
-                  echo "instruction: $INSTRUCTION"
                   # Append the checker's open challenges so tonight has to answer them.
-                  cat "$INSTRUCTION" > /tmp/tonight.md
                   miner-checker challenges --run-id "$RUN_ID" --reviews-dir /work/reviews >> /tmp/tonight.md
                   cat /tmp/tonight.md
                   miner-benchmark-setup next-round --run-id "$RUN_ID" --deadline "$DEADLINE" \
@@ -82,7 +90,7 @@ spec:
                 capabilities: {drop: [ALL]}
           containers:
             - name: agent
-              image: ghcr.io/cbizon/miner2049er:1.0.2.2-c08b1ff@sha256:157793f92299ace841e8d99e55a1afa6b5e9ec861984bfd976827e15ae228a9a
+              image: ghcr.io/cbizon/miner2049er:1.0.2.2-82cfed8@sha256:8b5172759258d2e0ff2628b5afea07890f0bb2421cb443e1a16842c66fdee4f5
               command: [sh, -euc]
               args:
                 - |
