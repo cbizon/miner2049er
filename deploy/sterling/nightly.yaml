@@ -45,7 +45,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           initContainers:
             - name: operator
-              image: ghcr.io/cbizon/miner2049er:1.0.2.2-b05121d@sha256:a75a2f95323de4345f4575c9763a0a2cc19a5d6c43e63036cda314cd7683f181
+              image: ghcr.io/cbizon/miner2049er:1.0.2.2-82cfed8@sha256:8b5172759258d2e0ff2628b5afea07890f0bb2421cb443e1a16842c66fdee4f5
               command: [sh, -euc]
               args:
                 - |
@@ -90,7 +90,7 @@ spec:
                 capabilities: {drop: [ALL]}
           containers:
             - name: agent
-              image: ghcr.io/cbizon/miner2049er:1.0.2.2-b05121d@sha256:a75a2f95323de4345f4575c9763a0a2cc19a5d6c43e63036cda314cd7683f181
+              image: ghcr.io/cbizon/miner2049er:1.0.2.2-82cfed8@sha256:8b5172759258d2e0ff2628b5afea07890f0bb2421cb443e1a16842c66fdee4f5
               command: [sh, -euc]
               args:
                 - |
