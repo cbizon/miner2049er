@@ -23,7 +23,9 @@
   },
   "scoring": {
     "minimum_predictions": 5,
-    "maximum_feedback_submissions_per_run": 200,
+    "maximum_feedback_submissions_per_round": 15,
+    "maximum_feedback_submissions_per_run": null,
+    "minimum_new_pair_difference": 20,
     "metric_decimal_places": 6
   }
 }

@@ -53,12 +53,12 @@ def test_rule_predictions_reads_selected_rules_and_requires_each(tmp_path: Path)
         "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
     )
 
-    assert rule_predictions(run_dir, ["a", "b"]) == {
+    assert rule_predictions(run_dir / "predictions.jsonl", ["a", "b"]) == {
         "a": {("CHEBI:1", "MONDO:1")},
         "b": {("CHEBI:2", "MONDO:2")},
     }
     with pytest.raises(ValueError, match="no predictions"):
-        rule_predictions(run_dir, ["a", "missing"])
+        rule_predictions(run_dir / "predictions.jsonl", ["a", "missing"])
 
 
 def _evaluation(hits: int, eligible: int) -> dict:

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -183,7 +184,84 @@ class SubmissionLedger:
             )
             """
         )
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feedback_pair_sets (
+              run_id TEXT NOT NULL,
+              prediction_sha256 TEXT NOT NULL,
+              eligible_pairs BLOB NOT NULL,
+              PRIMARY KEY (run_id, prediction_sha256)
+            )
+            """
+        )
         self.connection.commit()
+
+    def _round_feedback_count(self, run_id: str, round_id: str) -> int:
+        rule_count = self.connection.execute(
+            """
+            SELECT count(*) FROM submissions
+            WHERE run_id = ? AND round_id = ? AND partition = 'feedback'
+            """,
+            (run_id, round_id),
+        ).fetchone()[0]
+        rule_set_count = self.connection.execute(
+            """
+            SELECT count(*) FROM rule_set_submissions
+            WHERE run_id = ? AND through_round_id = ? AND partition = 'feedback'
+            """,
+            (run_id, round_id),
+        ).fetchone()[0]
+        return rule_count + rule_set_count
+
+    def _smallest_difference(self, run_id: str, eligible_pairs: set[Pair]) -> int | None:
+        """Fewest non-training pairs separating this set from any graded set."""
+        smallest = None
+        rows = self.connection.execute(
+            "SELECT eligible_pairs FROM feedback_pair_sets WHERE run_id = ?",
+            (run_id,),
+        )
+        for (blob,) in rows:
+            graded = {tuple(pair) for pair in orjson.loads(zlib.decompress(blob))}
+            difference = len(graded ^ eligible_pairs)
+            if smallest is None or difference < smallest:
+                smallest = difference
+        return smallest
+
+    def _check_feedback_limits(
+        self,
+        *,
+        run_id: str,
+        round_id: str,
+        eligible_pairs: set[Pair],
+        limits: dict[str, int | None],
+    ) -> None:
+        per_round = limits["per_round"]
+        if self._round_feedback_count(run_id, round_id) >= per_round:
+            raise ValueError(
+                f"Feedback allowance for {round_id} is used: {per_round} per round"
+            )
+        per_run = limits["per_run"]
+        if per_run is not None and self._feedback_count(run_id) >= per_run:
+            raise ValueError(
+                f"Feedback submission limit reached for run {run_id}: {per_run}"
+            )
+        minimum = limits["minimum_new_pair_difference"]
+        if minimum is not None:
+            difference = self._smallest_difference(run_id, eligible_pairs)
+            if difference is not None and difference < minimum:
+                raise ValueError(
+                    f"This prediction set differs from an already graded set by "
+                    f"only {difference} non-training pairs; the minimum is {minimum}"
+                )
+
+    def _store_pair_set(self, run_id: str, digest: str, eligible_pairs: set[Pair]) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO feedback_pair_sets (run_id, prediction_sha256, eligible_pairs)
+            VALUES (?, ?, ?)
+            """,
+            (run_id, digest, zlib.compress(orjson.dumps(sorted(eligible_pairs)))),
+        )
 
     def _feedback_count(self, run_id: str) -> int:
         rule_count = self.connection.execute(
@@ -223,15 +301,17 @@ class SubmissionLedger:
         round_id: str,
         rule_id: str,
         digest: str,
-        maximum_per_run: int,
+        eligible_pairs: set[Pair],
+        limits: dict[str, int | None],
     ) -> None:
-        count = self._feedback_count(run_id)
-        if count >= maximum_per_run:
-            raise ValueError(
-                f"Feedback submission limit reached for run {run_id}: {maximum_per_run}"
-            )
         if self._digest_exists(run_id, "feedback", digest):
             raise ValueError("This rule ID or identical prediction set was already scored")
+        self._check_feedback_limits(
+            run_id=run_id,
+            round_id=round_id,
+            eligible_pairs=eligible_pairs,
+            limits=limits,
+        )
         try:
             self.connection.execute(
                 """
@@ -247,6 +327,7 @@ class SubmissionLedger:
                     datetime.now(UTC).isoformat(),
                 ),
             )
+            self._store_pair_set(run_id, digest, eligible_pairs)
             self.connection.commit()
         except sqlite3.IntegrityError as error:
             raise ValueError(
@@ -293,15 +374,17 @@ class SubmissionLedger:
         through_round_id: str,
         rule_set_id: str,
         digest: str,
-        maximum_per_run: int,
+        eligible_pairs: set[Pair],
+        limits: dict[str, int | None],
     ) -> None:
-        count = self._feedback_count(run_id)
-        if count >= maximum_per_run:
-            raise ValueError(
-                f"Feedback submission limit reached for run {run_id}: {maximum_per_run}"
-            )
         if self._digest_exists(run_id, "feedback", digest):
             raise ValueError("This rule set or identical prediction union was already scored")
+        self._check_feedback_limits(
+            run_id=run_id,
+            round_id=through_round_id,
+            eligible_pairs=eligible_pairs,
+            limits=limits,
+        )
         try:
             self.connection.execute(
                 """
@@ -318,6 +401,7 @@ class SubmissionLedger:
                     datetime.now(UTC).isoformat(),
                 ),
             )
+            self._store_pair_set(run_id, digest, eligible_pairs)
             self.connection.commit()
         except sqlite3.IntegrityError as error:
             raise ValueError(

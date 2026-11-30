@@ -298,9 +298,7 @@ def _write_authorization(
         "status": manifest["status"],
         "current_round_id": manifest["current_round_id"],
         "round_ids": round_ids,
-        "feedback_submission_limit": (
-            config.scoring.maximum_feedback_submissions_per_run
-        ),
+        "feedback_limits": config.scoring.feedback_limits,
         "updated_at": _now(),
     }
     _atomic_write_json(

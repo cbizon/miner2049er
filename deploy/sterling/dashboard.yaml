@@ -46,6 +46,8 @@ spec:
             - {name: work, mountPath: /app/data/rule-set-evaluations, subPath: rule-set-evaluations, readOnly: true}
             - {name: work, mountPath: /app/results/rule-sets, subPath: rule-sets, readOnly: true}
             - {name: work, mountPath: /app/reviews, subPath: reviews, readOnly: true}
+            # Public training labels, for the debrief's overfitting monitor (visible hits per graded rule).
+            - {name: work, mountPath: /app/data/benchmark, subPath: benchmark, readOnly: true}
             # Agent controller state, read by miner-debrief to tell whether a night ended cleanly.
             - {name: work, mountPath: /app/agents, subPath: agents, readOnly: true}
           resources:

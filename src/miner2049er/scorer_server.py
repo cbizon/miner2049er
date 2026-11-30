@@ -88,10 +88,7 @@ def _authorize_submission(
         ("graph_version", config.graph_version),
         ("biolink_version", config.biolink_version),
         ("predicate_expansion", config.predicate_expansion),
-        (
-            "feedback_submission_limit",
-            config.scoring.maximum_feedback_submissions_per_run,
-        ),
+        ("feedback_limits", config.scoring.feedback_limits),
     ):
         if authorization[field] != expected:
             raise ValueError(
@@ -186,10 +183,7 @@ def _authorize_rule_set_submission(
         ("graph_version", config.graph_version),
         ("biolink_version", config.biolink_version),
         ("predicate_expansion", config.predicate_expansion),
-        (
-            "feedback_submission_limit",
-            config.scoring.maximum_feedback_submissions_per_run,
-        ),
+        ("feedback_limits", config.scoring.feedback_limits),
     ):
         if authorization[field] != expected:
             raise ValueError(
@@ -288,7 +282,8 @@ def _score_rule_set(payload: dict[str, Any], partition: str) -> dict[str, Any]:
             through_round_id=through_round_id,
             rule_set_id=rule_set_id,
             digest=digest,
-            maximum_per_run=authorization["feedback_submission_limit"],
+            eligible_pairs=eligible,
+            limits=authorization["feedback_limits"],
         )
     else:
         ledger.record_rule_set_final(
@@ -337,7 +332,8 @@ def _score(payload: dict[str, Any], partition: str) -> dict[str, Any]:
             round_id=round_id,
             rule_id=rule_id,
             digest=digest,
-            maximum_per_run=authorization["feedback_submission_limit"],
+            eligible_pairs=eligible,
+            limits=authorization["feedback_limits"],
         )
     else:
         ledger.record_final(

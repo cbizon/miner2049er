@@ -52,7 +52,7 @@ def _config() -> BenchmarkConfig:
             },
             "scoring": {
                 "minimum_predictions": 2,
-                "maximum_feedback_submissions_per_run": 2,
+                "maximum_feedback_submissions_per_round": 2,
                 "metric_decimal_places": 6,
             },
         }
@@ -218,7 +218,7 @@ def test_scorer_minimum_counts_only_feedback_eligible_predictions(
     )
     monkeypatch.setattr(
         "miner2049er.scorer_server._authorize_submission",
-        lambda **kwargs: {"feedback_submission_limit": 2},
+        lambda **kwargs: {"feedback_limits": LIMITS},
     )
 
     with pytest.raises(ValueError, match="partition-eligible"):
@@ -236,6 +236,13 @@ def test_scorer_minimum_counts_only_feedback_eligible_predictions(
         )
 
 
+LIMITS = {"per_round": 2, "per_run": None, "minimum_new_pair_difference": None}
+
+
+def _pairs(prefix: str, count: int = 5) -> set[tuple[str, str]]:
+    return {(f"C:{prefix}{index}", f"D:{index}") for index in range(count)}
+
+
 def test_submission_ledger_rejects_reused_rule_and_prediction_sets(tmp_path: Path):
     ledger = SubmissionLedger(tmp_path / "state.sqlite3")
     ledger.record_feedback(
@@ -243,7 +250,8 @@ def test_submission_ledger_rejects_reused_rule_and_prediction_sets(tmp_path: Pat
         round_id="round-0001",
         rule_id="rule-1",
         digest="a" * 64,
-        maximum_per_run=2,
+        eligible_pairs=_pairs("a"),
+        limits=LIMITS,
     )
 
     with pytest.raises(ValueError, match="already scored"):
@@ -252,16 +260,17 @@ def test_submission_ledger_rejects_reused_rule_and_prediction_sets(tmp_path: Pat
             round_id="round-0002",
             rule_id="rule-1",
             digest="b" * 64,
-            maximum_per_run=2,
+            eligible_pairs=_pairs("b"),
+            limits=LIMITS,
         )
-
     with pytest.raises(ValueError, match="identical prediction union"):
         ledger.record_rule_set_feedback(
             run_id="run",
             through_round_id="round-0002",
             rule_set_id="portfolio",
             digest="a" * 64,
-            maximum_per_run=2,
+            eligible_pairs=_pairs("a"),
+            limits=LIMITS,
         )
     with pytest.raises(ValueError, match="already scored"):
         ledger.record_feedback(
@@ -269,62 +278,97 @@ def test_submission_ledger_rejects_reused_rule_and_prediction_sets(tmp_path: Pat
             round_id="round-0002",
             rule_id="rule-2",
             digest="a" * 64,
-            maximum_per_run=2,
+            eligible_pairs=_pairs("a"),
+            limits=LIMITS,
         )
 
 
-def test_submission_budget_is_cumulative_across_rounds(tmp_path: Path):
+def test_feedback_allowance_is_per_round_and_does_not_carry_over(tmp_path: Path):
     ledger = SubmissionLedger(tmp_path / "state.sqlite3")
     ledger.record_feedback(
-        run_id="run",
-        round_id="round-0001",
-        rule_id="rule-1",
-        digest="a" * 64,
-        maximum_per_run=2,
+        run_id="run", round_id="round-0001", rule_id="rule-1",
+        digest="a" * 64, eligible_pairs=_pairs("a"), limits=LIMITS,
     )
-    ledger.record_feedback(
-        run_id="run",
-        round_id="round-0002",
-        rule_id="rule-2",
-        digest="b" * 64,
-        maximum_per_run=2,
-    )
-
-    with pytest.raises(ValueError, match="limit reached"):
+    for index, digest in enumerate("bc", start=2):
         ledger.record_feedback(
-            run_id="run",
-            round_id="round-0002",
-            rule_id="rule-3",
-            digest="c" * 64,
-            maximum_per_run=2,
+            run_id="run", round_id="round-0002", rule_id=f"rule-{index}",
+            digest=digest * 64, eligible_pairs=_pairs(digest), limits=LIMITS,
         )
 
+    with pytest.raises(ValueError, match="allowance for round-0002 is used"):
+        ledger.record_feedback(
+            run_id="run", round_id="round-0002", rule_id="rule-4",
+            digest="d" * 64, eligible_pairs=_pairs("d"), limits=LIMITS,
+        )
+    ledger.record_feedback(
+        run_id="run", round_id="round-0003", rule_id="rule-4",
+        digest="d" * 64, eligible_pairs=_pairs("d"), limits=LIMITS,
+    )
 
-def test_rule_and_rule_set_submissions_share_feedback_budget(tmp_path: Path):
+
+def test_rule_set_feedback_counts_toward_its_rounds_allowance(tmp_path: Path):
     ledger = SubmissionLedger(tmp_path / "state.sqlite3")
     ledger.record_feedback(
-        run_id="run",
-        round_id="round-0001",
-        rule_id="rule-1",
-        digest="a" * 64,
-        maximum_per_run=2,
+        run_id="run", round_id="round-0002", rule_id="rule-1",
+        digest="a" * 64, eligible_pairs=_pairs("a"), limits=LIMITS,
     )
     ledger.record_rule_set_feedback(
-        run_id="run",
-        through_round_id="round-0002",
-        rule_set_id="portfolio-1",
-        digest="b" * 64,
-        maximum_per_run=2,
+        run_id="run", through_round_id="round-0002", rule_set_id="portfolio-1",
+        digest="b" * 64, eligible_pairs=_pairs("b"), limits=LIMITS,
     )
 
-    with pytest.raises(ValueError, match="limit reached"):
+    with pytest.raises(ValueError, match="allowance for round-0002 is used"):
         ledger.record_rule_set_feedback(
-            run_id="run",
-            through_round_id="round-0002",
-            rule_set_id="portfolio-2",
-            digest="c" * 64,
-            maximum_per_run=2,
+            run_id="run", through_round_id="round-0002", rule_set_id="portfolio-2",
+            digest="c" * 64, eligible_pairs=_pairs("c"), limits=LIMITS,
         )
+
+
+def test_optional_run_total_still_caps_across_rounds(tmp_path: Path):
+    ledger = SubmissionLedger(tmp_path / "state.sqlite3")
+    limits = {**LIMITS, "per_run": 2}
+    for index, digest in enumerate("ab", start=1):
+        ledger.record_feedback(
+            run_id="run", round_id=f"round-000{index}", rule_id=f"rule-{index}",
+            digest=digest * 64, eligible_pairs=_pairs(digest), limits=limits,
+        )
+
+    with pytest.raises(ValueError, match="limit reached for run run: 2"):
+        ledger.record_feedback(
+            run_id="run", round_id="round-0003", rule_id="rule-3",
+            digest="c" * 64, eligible_pairs=_pairs("c"), limits=limits,
+        )
+
+
+def test_minimum_new_pair_difference_refuses_near_copies(tmp_path: Path):
+    ledger = SubmissionLedger(tmp_path / "state.sqlite3")
+    limits = {**LIMITS, "per_round": 10, "minimum_new_pair_difference": 3}
+    base = _pairs("x", 10)
+    ledger.record_feedback(
+        run_id="run", round_id="round-0001", rule_id="parent",
+        digest="a" * 64, eligible_pairs=base, limits=limits,
+    )
+
+    # Dropping two pairs from a graded set would isolate those two pairs.
+    with pytest.raises(ValueError, match="only 2 non-training pairs; the minimum is 3"):
+        ledger.record_feedback(
+            run_id="run", round_id="round-0001", rule_id="child",
+            digest="b" * 64, eligible_pairs=set(sorted(base)[2:]), limits=limits,
+        )
+    with pytest.raises(ValueError, match="only 1 non-training pairs"):
+        ledger.record_rule_set_feedback(
+            run_id="run", through_round_id="round-0001", rule_set_id="portfolio",
+            digest="c" * 64, eligible_pairs=base | {("C:new", "D:new")}, limits=limits,
+        )
+    ledger.record_feedback(
+        run_id="run", round_id="round-0001", rule_id="child",
+        digest="d" * 64, eligible_pairs=set(sorted(base)[3:]), limits=limits,
+    )
+    # Another run's graded sets don't count.
+    ledger.record_feedback(
+        run_id="other", round_id="round-0001", rule_id="parent",
+        digest="a" * 64, eligible_pairs=base, limits=limits,
+    )
 
 
 def test_scorer_authorizes_only_the_active_round_then_final(monkeypatch, tmp_path: Path):
@@ -343,7 +387,7 @@ def test_scorer_authorizes_only_the_active_round_then_final(monkeypatch, tmp_pat
         "status": "running",
         "current_round_id": "round-0002",
         "round_ids": ["round-0001", "round-0002"],
-        "feedback_submission_limit": 2,
+        "feedback_limits": config.scoring.feedback_limits,
         "updated_at": datetime.now(UTC).isoformat(),
     }
     validate_document(authorization, "run-authorization.schema.json")
@@ -460,7 +504,7 @@ def test_rule_set_authorization_requires_recorded_members_and_round_boundary(
         "status": "round_complete",
         "current_round_id": None,
         "round_ids": ["round-0001", "round-0002"],
-        "feedback_submission_limit": 2,
+        "feedback_limits": config.scoring.feedback_limits,
         "updated_at": datetime.now(UTC).isoformat(),
     }
     (authorization_dir / "run.json").write_text(

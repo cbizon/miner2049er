@@ -57,11 +57,10 @@ def rule_rounds(run_dir: Path, rule_ids: list[str]) -> dict[str, str]:
     return rounds
 
 
-def rule_predictions(run_dir: Path, rule_ids: list[str]) -> dict[str, set[Pair]]:
-    """Read every selected rule's prediction pairs in one pass."""
+def rule_predictions(path: Path, rule_ids: list[str]) -> dict[str, set[Pair]]:
+    """Read every selected rule's prediction pairs from a predictions file in one pass."""
     selected = set(rule_ids)
     pairs: dict[str, set[Pair]] = defaultdict(set)
-    path = run_dir / "predictions.jsonl"
     with path.open("rb") as stream:
         for line_number, line in enumerate(stream, start=1):
             try:
@@ -170,7 +169,7 @@ def score_run(
     run_id = manifest["run_id"]
     rule_ids = surviving_rule_ids(run_dir, round_id)
     rounds = rule_rounds(run_dir, rule_ids)
-    pairs = rule_predictions(run_dir, rule_ids)
+    pairs = rule_predictions(run_dir / "predictions.jsonl", rule_ids)
     feedback = feedback_results(evaluations_path)
 
     final: dict[str, dict[str, Any]] = {}
