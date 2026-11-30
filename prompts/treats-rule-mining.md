@@ -246,16 +246,27 @@ them, or anything that restates them, only re-finds them. Last run, literature
 one rule, 90 in 100 of its visible hits did.
 
 - **No drug-disease edges in a rule body.** A rule may not use any edge between
-  a chemical and a disease or phenotype, for any drug, not only the predicted
-  pair, whatever its predicate or source. That includes treatment edges,
-  clinical trials, literature statements ("treats", "affects", "related to"),
-  side effects, contraindications, and curated description text such as an
-  "indicated for" sentence. Every recorded rule must have
-  `uses_treatment_edges=false` and evidence tier `treatment_free`.
+  a chemical and a disease, for any drug, not only the predicted pair,
+  whatever its predicate or source. That includes treatment edges, clinical
+  trials, literature statements ("treats", "affects", "related to"), and
+  curated description text such as an "indicated for" sentence. Every recorded
+  rule must have `uses_treatment_edges=false` and evidence tier
+  `treatment_free`.
+- **Drug-phenotype edges are allowed as mechanism.** A drug's effect on
+  physiology is part of a mechanism: for example, a drug that causes low blood
+  pressure, against a disease whose defining feature is high blood pressure.
+  Side effects, contraindications, and literature effects on phenotypes may be
+  steps in a rule, with their direction stated. They may not stand in for the
+  predicted disease itself: a phenotype that is the same condition as the
+  predicted disease, or a near-synonym of it, is a restated treatment, not a
+  mechanism. Show, for each such rule, how much of its visible precision comes
+  from pairs that already carry a same-pair treatment or trial edge.
 - **No similarity or transfer rules.** Don't predict a drug for a disease
-  because similar diseases share treatments, trials, indications, or labels, or
-  because similar drugs do. No voting rules and no portfolios (unions of
-  rules).
+  because similar diseases share treatments, trials, indications, labels, or
+  phenotypes, or because similar drugs do. That includes drug-drug similarity
+  from shared side effects, contraindications, or phenotype profiles: a drug
+  is predicted by its own mechanism, never by resembling another drug. No
+  voting rules and no portfolios (unions of rules).
 - **No popularity.** Don't build popularity baselines or compare rules with
   popular drug-disease picks. Report each result as it is.
 - **Evaluate components by ablation.** A component earns its place when the
@@ -264,7 +275,8 @@ one rule, 90 in 100 of its visible hits did.
 - **Materialize properties.** Computing node and edge properties and storing
   them in Neo4j is encouraged (see "Neo4j Materialization Requirements").
   Compute every property from the graph without treatment, trial, or
-  drug-disease edges, and record its definition.
+  drug-disease edges, and record its definition. A property may not measure
+  similarity between drugs or between diseases.
 
 Visible known treatments may be used to measure a rule (visible precision,
 ablations, examples), never inside a rule or a property.

@@ -27,8 +27,9 @@ data:
     previous one. Its direction and prohibitions override your own proposed
     directions; use your stated defaults only for questions it leaves open.
     The mechanism-only constraints in the base assignment always apply: no
-    drug-disease edges in a rule or property, no similarity or transfer rules,
-    no voting rules or portfolios, and no popularity comparisons.
+    drug-disease edges in a rule or property (drug-phenotype edges are allowed
+    as mechanism steps), no similarity or transfer rules, no voting rules or
+    portfolios, and no popularity comparisons.
     Keep every scratch file, including pickled query pulls, under $TMPDIR and
     never under a literal /tmp: the container's /tmp has a 512Mi disk quota.
   instruction.md: |
