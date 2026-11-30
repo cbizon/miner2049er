@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Set tonight's instruction for the nightly round from a file.
 #   scripts/sterling_set_instruction.sh instruction.md
-# Stamps it with today's New York date; a night whose stamp doesn't match runs
-# the standing fallback instead (see deploy/sterling/nightly.yaml).
+# Stamps it with today's New York date; a night whose stamp doesn't match
+# repeats this instruction under the fallback.md header (see
+# deploy/sterling/nightly.yaml), so it stands until replaced.
 set -euo pipefail
 
 # Scheduled and non-interactive shells often lack these on PATH. kubectl lives

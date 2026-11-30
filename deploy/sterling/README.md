@@ -161,8 +161,9 @@ The cycle:
 - **11 pm** (`nightly.yaml`, settings in `nightly-settings.yaml`, applied
   once): the CronJob seals the previous round (`next-round`) and starts
   tonight's with a 7-hour deadline. Tonight's instruction is the one set
-  during the day, or `fallback.md` if none is dated today (follow the agent's
-  own top proposal and its defaults), plus any open challenges from the
+  during the day, or, if none is dated today, the last instruction repeated
+  under the `fallback.md` header (it stands until replaced; the agent's own
+  defaults apply only to questions it leaves open), plus any open challenges from the
   checker, which the agent must answer.
 - **Overnight**: the agent works, then writes a final summary with
   plain-language experiments, up to five questions for the scientist, and

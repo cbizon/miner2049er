@@ -14,13 +14,18 @@ data:
   effort: high
   deadline_hours: "7"
   # The date (America/New_York) instruction.md was written for. If it isn't
-  # tonight's date, the night runs fallback.md instead of repeating a stale
-  # instruction. scripts/sterling_set_instruction.sh sets both.
+  # tonight's date, the night repeats instruction.md under the fallback.md
+  # header (@INSTRUCTION_FOR@ is replaced by this date), so the operator's last
+  # instruction stands until replaced. scripts/sterling_set_instruction.sh sets
+  # both.
   instruction_for: "2026-11-18"
   fallback.md: |
-    No new instruction from the operator for tonight. Continue from your
-    previous round's final summary: pursue your top-ranked proposed direction,
-    and apply your stated default to every question the operator did not answer.
+    No new instruction from the operator for tonight. The operator's last
+    instruction, written for @INSTRUCTION_FOR@, still stands and is repeated
+    below. Follow it again, building on what your previous rounds did under it.
+    Where it says "tonight" or "last night", read it as this round and the
+    previous one. Its direction and prohibitions override your own proposed
+    directions; use your stated defaults only for questions it leaves open.
     Keep every scratch file, including pickled query pulls, under $TMPDIR and
     never under a literal /tmp: the container's /tmp has a 512Mi disk quota.
   instruction.md: |
