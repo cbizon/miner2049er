@@ -23,7 +23,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: operator
-          image: ghcr.io/cbizon/miner2049er:1.0.2.2-c08b1ff@sha256:157793f92299ace841e8d99e55a1afa6b5e9ec861984bfd976827e15ae228a9a
+          image: ghcr.io/cbizon/miner2049er:1.0.2.2-b05121d@sha256:a75a2f95323de4345f4575c9763a0a2cc19a5d6c43e63036cda314cd7683f181
           command: [sh, -euc]
           args:
             - >-
